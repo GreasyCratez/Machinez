@@ -1,0 +1,18 @@
+{
+  "name": "Machinez",
+  "manufacturer": "GreasyCratez",
+  "author": "GreasyCratez",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Mcnz",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Drums",
+  "file32": "VST/machinez-arm32.so",
+  "file64": "VST/machinez-arm64.so",
+  "description": "Eight classic drum machines rebuilt as circuits, on one panel that changes its face with the kit. Mix drums from any of them, shape each one, play the pads or its 16 step keys, then run it through ten analogue-style filters, fuzz, an old sampler, phaser, tape echo, gated and spring reverb and a pumping bus. No samples inside.",
+  "url": "https://greasy.wtf/cratez",
+  "license": "MIT",
+  "sdk-version": "1.2"
+}

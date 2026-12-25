@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "machinez",
+  "kind": "instrument",
+  "style": "drum-machine",
+  "family": "Synth",
+  "tags": ["drums", "analog", "vintage", "filter", "sequencer", "techno"],
+  "clap": ["instrument", "drum-machine", "synthesizer", "stereo"],
+  "vst3": "Instrument|Drum|Synth"
+}
