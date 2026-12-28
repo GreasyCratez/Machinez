@@ -63,6 +63,15 @@ COL_TOP, COL_BOT, TAB_H = 64, 620, 26
 ROW0, PITCH, CELL_H, WIN_H = 98, 129, 124, 42
 
 
+def tiles():
+    """PADS: six across, three down; a tile a drum and the last one Reset All. [(tile rectangle, glass rectangle)]"""
+    out = []
+    for n in range(17):
+        x, y = 44 + 199 * (n % 6), 70 + 182 * (n // 6)
+        out.append(((x, y, x + 193, y + 174), (x + 16, y + 68, x + 177, y + 140)))
+    return out
+
+
 def columns_x(page):
     return 44, 292, 8
 
@@ -107,9 +116,10 @@ NOTES = {
             (3, "ON THE PADS", ["A01 to A16 are the 16", "drums. Hit one and the", "MACHINE knobs turn it.", "", "KIT changes all of them.", "MACHINE swaps only the", "chosen drum.",
                                 "", "UPPER KEYS: Tuned plays", "the chosen drum up the", "keys from C3."])],
 }
-PLATES = list(faces.NAMES) + ["GROOVE", "LANES", "FILTER", "CRUNCH", "SPACE", "OUT"]               # LANES: every page of sixteen knobs
+PLATES = list(faces.NAMES) + ["GROOVE", "LANES", "FILTER", "CRUNCH", "SPACE", "OUT", "PADS"]               # LANES: every page of sixteen knobs
 SUBTITLE = {"GROOVE": "sixteen steps, sixteen drums", "SOUNDS": "which machine each drum comes from", "TUNE": "in semitones", "DECAY": "how long each drum rings",
             "TONE": "dark to bright", "SNAP": "the attack: click, wires, bursts", "LEVEL": "the mix", "PAN": "left and right", "ECHO": "how much goes to the tape echo",
             "REVERB": "how much goes to the reverb", "DIRT": "a hot input on each drum", "FILTER": "the big one, for the whole kit or part of it",
             "CUT": "each drum's own filter: left low pass, right high pass", "RESO": "resonance of each drum's filter", "ENV": "each hit moves its own filter",
-            "CRUNCH": "fuzz, an old sampler, a slow phaser", "SPACE": "a tape echo with three heads, four reverbs", "OUT": "pump, glue, tone"}
+            "CRUNCH": "fuzz, an old sampler, a slow phaser", "SPACE": "a tape echo with three heads, four reverbs", "OUT": "pump, glue, tone",
+            "PADS": "tap a drum, then hit the pad you want for it"}

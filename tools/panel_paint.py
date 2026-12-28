@@ -192,6 +192,12 @@ def house(plate):
             p, par = G.big(cell), panel.params[i]
             scale(d, *p["knob"], G.BIG["R"], c["ink"], c["soft"], par[3] < 0, len(par[7]) if par[6] == "choice" else 0)
             name_at(d, *p["name"], G.short(i), G.BIG["name"], 172, c["ink"], 1.4)
+    if plate == "PADS":
+        for n, (box, _) in enumerate(G.tiles()):
+            frame(d, box, panel.LANES[n].upper() if n < 16 else "RESET ALL", col=n % 6 % 4 if n < 16 else 0)
+        x0, y0, x1, y1 = G.tiles()[16][0]
+        for k, line in enumerate(("Every pad", "as built")):
+            text(d, (x0 + x1) / 2, y0 + 80 + 34 * k, line, 26, c["ink"], "mm", .3, "medium")
     for col, title, lines in G.NOTES.get(plate, []):
         x = 44 + 300 * col
         frame(d, (x, G.COL_TOP, x + 292, G.COL_BOT), title, col=col)

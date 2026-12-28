@@ -12,6 +12,8 @@
 //   e....        the chosen drum's controls: a mirror of that drum's own, so the Q-Links always turn the pad you hit
 //   c....        the groove: four steps in one whole number, base three (rest, step, accent)
 //   after kKey0  touch keys, and after kLive0 what the screen shows (names, the face, the lamps)
+//   Last, the PADS page: Learn (which drum waits for a pad) and a read-out a drum. The map itself is pads_ (gc_padmap.h),
+//   a note-to-note translation in front of midi(); it is saved in the project and in pads.dat.
 //
 // Realtime: no allocation, locks, files or logging in process(). Everything is built in the constructor.
 #include "mc_params.h"
@@ -20,6 +22,8 @@
 #include "mc_patterns.h"
 #include "mc_bank.h"
 #include "gc_preset_report.h"
+#include "gc_padmap.h"
+#include "mpc_resources.h"
 
 #include <atomic>
 #include <chrono>
@@ -45,6 +49,8 @@ class Machinez : public mpc::Plugin
     };
     struct Core { Lane lane[kLanes]; Fx fx; };
     std::unique_ptr<Core> core_;
+    gc::PadMap pads_;
+    int learnFor_ = 0, learnLeft_ = 0;
     FxSet set_;
     float sr_ = 44100, bend_ = 0, pump_ = 0, pumpTo_ = 0;
     double seconds_ = 0, free_ = 0, lfo_ = 0;
@@ -64,7 +70,7 @@ class Machinez : public mpc::Plugin
         i.name = "Machinez";
         i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('M', 'c', 'n', 'z');    // == "uid" in plugin.json
-        i.version = 1000;                                // 0.1.0
+        i.version = 2000;                                // 0.2.0
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -97,7 +103,11 @@ public:
         }
         for (int l = 0; l < kLanes; ++l) core_->lane[l].v.rng.s = 0x9E3779B9u * (uint32_t)(l + 1) | 1u;
         quietUntil_.store(nowMs() + 2000);
+        int first[kLanes];
+        for (int l = 0; l < kLanes; ++l) first[l] = 36 + l;                 // A01..A16
+        pads_.start(mpc::detail::computePluginFolder(), first, kLanes);
     }
+    void padsAsBuilt() { pads_.clear(); }                                    // a project is about to load
 
     void prepare(double, int) override { reset(); }
     void reset() override { clear_.store(true, std::memory_order_release); }
@@ -113,8 +123,8 @@ public:
     }
 
     // ----- state: parameters hold everything; this block only tells us that a project was loaded -------------------------
-    void saveExtraState(std::vector<uint8_t>& out) override { out = { 'M', 'C', 'N', '1' }; }
-    void loadExtraState(const uint8_t*, size_t) override { quietUntil_.store(nowMs() + 2000); sync_.store(true, std::memory_order_release); }
+    void saveExtraState(std::vector<uint8_t>& out) override { out = { 'M', 'C', 'N', '1' }; pads_.save(out); }
+    void loadExtraState(const uint8_t* data, size_t size) override { pads_.load(data, size); quietUntil_.store(nowMs() + 2000); sync_.store(true, std::memory_order_release); }
 
     void process(mpc::ProcessContext& ctx) override
     {
@@ -128,6 +138,7 @@ public:
         const bool busy = picking_.load(std::memory_order_acquire);
         if (!busy) { follow(); keys(); }
         derive((float)bpm);
+        learning(ctx.numFrames);
         report();
         const int fl = getInt(kfollow), run = getInt(krun);
         const bool select = fl == 2 || (fl == 1 && !(t.valid && t.playing)), go = run == 2 || (run == 1 && song);
@@ -154,6 +165,7 @@ public:
         }
         while (event < ctx.numMidiEvents) midi(ctx.midi[event++], select);
         if (seconds_ > 3000) seconds_ -= 3000;
+        for (int l = 0; l < kLanes; ++l) put(kpad0 + l, (float)pads_.padOf(l));
         lamps(ctx.numFrames);
     }
 
@@ -163,6 +175,14 @@ public:
         auto print = [&](const char* f, double x) { std::snprintf(b, sizeof b, f, x); out = b; return true; };
         const int n = (int)std::lround(v), sel = std::clamp(getInt(klane), 0, kLanes - 1);
         if (j < 0 || j >= Count) return false;
+        if (j >= klearn)
+        {
+            if (j == klearn) return false;
+            if (n >= gc::PadMap::kNone) out = "None";
+            else if (n >= 36 && n < 100) { std::snprintf(b, sizeof b, "%c%02d", 'A' + (n - 36) / 16, 1 + (n - 36) % 16); out = b; }
+            else { std::snprintf(b, sizeof b, "Note %d", n); out = b; }
+            return true;
+        }
         auto sound = [&](int l) {
             const int m = std::clamp(getInt(laneParam(l, L_mach)), 0, kMachines - 1);
             const Spec& s = kSound[m][l];
@@ -251,12 +271,26 @@ private:
         if (e.isPitchBend()) { bend_ = (float)e.pitchBend() / 8192.0f; return; }
         if (e.isAllNotesOff()) { for (Lane& l : core_->lane) l.v.choke(); return; }
         if (!e.isNoteOn()) return;
-        const int n = e.note();
+        const int raw = e.note() & 127;
         const float vel = (float)e.velocity() / 127.0f;
-        if (n >= 60 && getInt(kup) == 1) { hit(std::clamp(getInt(klane), 0, kLanes - 1), vel, (float)(n - 60)); return; }
+        const bool tuned = raw >= 60 && getInt(kup) == 1;                    // a keyboard note, not a pad: never remapped
+        const int wait = getInt(klearn);
+        if (!tuned && wait >= 1 && wait <= kLanes) { pads_.learn(wait - 1, raw); stopLearning(); }
+        const int n = tuned ? raw : pads_.translate(raw);
+        if (tuned) { hit(std::clamp(getInt(klane), 0, kLanes - 1), vel, (float)(n - 60)); return; }
         const int l = ((n - 36) % kLanes + kLanes) % kLanes;
         hit(l, vel);
         if (select && l != getInt(klane)) put(klane, (float)l);
+    }
+
+    // The PADS page: a tile that waits gives up after 10 s; the last choice puts every pad back.
+    void stopLearning() { put(klearn, 0); learnFor_ = 0; }
+    void learning(int frames)
+    {
+        const int wait = getInt(klearn);
+        if (wait > kLanes) { pads_.reset(); stopLearning(); }
+        else if (wait != learnFor_) { learnFor_ = wait; learnLeft_ = (int)(10 * sr_); }
+        else if (wait > 0 && (learnLeft_ -= frames) <= 0) stopLearning();
     }
 
     // Sixteen steps a bar, locked to the song when it plays. Every second step comes late by Shuffle. Returns how many samples may
@@ -376,7 +410,7 @@ private:
     {
         const int l = std::clamp(getInt(klane), 0, kLanes - 1), kit = std::clamp(getInt(kkit), 0, kMachines - 1), pat = std::clamp(getInt(kpattern), 0, kPatterns - 1);
         const bool all = sync_.exchange(false, std::memory_order_acq_rel);
-        if (all) { for (int j = kKey0; j < kLive0; ++j) keyLast_[j - kKey0] = getNormalised(j); kit_ = kit; pattern_ = pat; }
+        if (all) { for (int j = kKey0; j < kLive0; ++j) keyLast_[j - kKey0] = getNormalised(j); kit_ = kit; pattern_ = pat; put(klearn, 0); }
         if (kit != kit_) { kit_ = kit; for (int i = 0; i < kLanes; ++i) put(laneParam(i, L_mach), (float)kit); }
         if (pat != pattern_) { pattern_ = pat; for (int i = 0; i < CELLS; ++i) put(kc011 + i, (float)kPatternCells[pat][i]); }
         if (all || l != mirrored_)
@@ -501,6 +535,8 @@ VstIntPtr machinezDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstInt
 {
     Machinez* p = e != nullptr && e->object != nullptr && opcode == effSetProgram ? static_cast<Machinez*>(static_cast<mpc::Plugin*>(e->object)) : nullptr;
     if (p != nullptr) p->beforePick();
+    if (opcode == effSetChunk && e != nullptr && e->object != nullptr && ptr != nullptr && value >= 12 && std::memcmp(ptr, "MPCP", 4) == 0)
+        static_cast<Machinez*>(static_cast<mpc::Plugin*>(e->object))->padsAsBuilt();   // the project's own pads, or those as built
     const VstIntPtr r = gc::PresetReporting<Machinez>::dispatcher(e, opcode, index, value, ptr, opt);
     if (p != nullptr) p->afterPick();
     return r;

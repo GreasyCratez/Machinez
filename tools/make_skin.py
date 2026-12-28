@@ -14,7 +14,7 @@ sdk = Path(os.getenv("MPC_SDK", here.parents[2]))
 sys.path.insert(0, str(sdk / "tools"))
 from gen_ui import (  # noqa: E402
     Obj, obj, entry, component_definition as comp, action,
-    knob_filmstrip_data, overlay_component, knob_overlay_data, dump_json,
+    knob_filmstrip_data, overlay_component, knob_overlay_data, dump_json, button_data, hit_button, HIT_IMAGE,
 )
 import art, gc_mark, panel  # noqa: E402  # gc_mark prints the Greasy.wtf logo via panel_paint.py
 import panel_geom as G  # noqa: E402
@@ -258,10 +258,38 @@ def machine():
         key("tap%02d" % (n + 1), q)
 
 
+def lit_tile():
+    """the tile that waits for its pad"""
+    (x0, y0, x1, y1), _ = G.tiles()[0]
+    im = Image.new("RGBA", (x1 - x0, y1 - y0))
+    ImageDraw.Draw(im).rounded_rectangle((1, 1, x1 - x0 - 2, y1 - y0 - 2), 9, fill=FOCUS + (60,), outline=FOCUS + (255,), width=6)
+    return im
+
+
+def the_pads():
+    """a tile a drum and Reset All: each is one button of the Learn choice; the glass shows the pad that plays the drum"""
+    asset(HIT_IMAGE, lambda: Image.new("RGBA", (8, 8)))
+    asset("tile_on.png", lit_tile)
+    learn, count = ID["learn"], len(panel.params[ID["learn"]][7])
+    remap = [("Data", handle(learn))]
+    for n, ((x0, y0, x1, y1), (gx0, gy0, gx1, gy1)) in enumerate(G.tiles()):
+        name = P[ID["pad%d" % n]]["name"] if n < 16 else "Reset All"
+        where = rect(x0, y0, x1 - x0, y1 - y0)
+        kids.append(entry("lit " + name, "Button", button_data("tile_on.png", HIT_IMAGE, n + 1, count), where, "No", "Show", "Always", remap))
+        if n < 16:
+            kids.append(entry(name, "Label", value_label(WARM, 40, "horizontallyCentred"), rect(gx0 + 4, gy0, gx1 - gx0 - 8, gy1 - gy0),
+                              "No", "Show", "Always", remap=[("Data", handle(ID["pad%d" % n]))]))
+            live_text(gx0, gy0, gx1 - gx0, gy1 - gy0, "A%02d" % (n + 1), 40, WARM, "horizontallyCentred")
+        kids.append(hit_button("tap " + name, n + 1, count, where, remap))
+        touch.append((len(tabs), name, x0, y0, x1 - x0, y1 - y0, None))
+
+
 def build_page(name, plate):
     begin(plate)
     if name == "MACHINE":
         machine()
+    elif name == "PADS":
+        the_pads()
     elif plate == "LANES":
         still(name + " title", asset("title_%s.png" % name.lower(), lambda: art.title(name)), 390, 8)
     kind = "small" if name == "MACHINE" else "big"

@@ -46,7 +46,7 @@ def main():
     Path("build/demo").mkdir(exist_ok=True)
     run(py, "tools/build_probe.py")
     probe = str(root / "build" / ("probe" + ext))
-    tests = ["voices", "filters", "groove", "panel", "stress"] + ["parts%d" % n for n in range(4)] + ["bank%d" % n for n in range(4)]
+    tests = ["voices", "filters", "groove", "panel", "remap", "stress"] + ["parts%d" % n for n in range(4)] + ["bank%d" % n for n in range(4)]
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(lambda t: run(probe, t, log="p_%s.log" % t), tests))
     run(py, "tools/measure.py", log="measure.log")

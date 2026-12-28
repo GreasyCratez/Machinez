@@ -230,6 +230,37 @@ static void panel()
     for (int j = 0; j < Count; ++j) for (float t : { 0.0f, 0.5f, 1.0f }) { std::string o; P->formatValue(j, P->param(j).min + t * (P->param(j).max - P->param(j).min), o); check(o.size() < 40, "text fits"); }
 }
 
+// the PADS page: swap, the 10 s wait, Reset All, state round trip, an old project. MPC_PLUGIN_FOLDER keeps pads.dat in build/.
+static void remap()
+{
+    std::remove("build/pads.dat");
+#if defined(_WIN32)
+    _putenv("MPC_PLUGIN_FOLDER=build");
+#else
+    setenv("MPC_PLUGIN_FOLDER", "build", 1);
+#endif
+    auto pad = [](int l) { return P->getInt(kpad0 + l); };
+    fresh();
+    check(pad(0) == 36 && pad(2) == 38 && pad(15) == 51, "as built");
+    P->set(klearn, 1); block(128); block(128, { E::noteOn(0, 38, 100) }); block(128);
+    check(pad(0) == 38 && pad(2) == 36 && P->getInt(klearn) == 0, "swap kick and snare");
+    check(P->getInt(klane) == 0, "the hit pad plays its new drum");
+    block(128, { E::noteOn(0, 36, 100) }); block(128); check(P->getInt(klane) == 2, "the old pad plays the other drum");
+    std::string s; P->formatValue(kpad0, 38, s); check(s == "A03", "read-out " + s);
+    P->beforePick(); P->setProgram(3); P->afterPick(); block(128); check(pad(0) == 38, "a program pick keeps the pads");
+    auto st = P->internalSaveState();
+    P->set(klearn, kLanes + 1); block(128); check(pad(0) == 36 && pad(2) == 38 && P->getInt(klearn) == 0, "Reset All");
+    P->internalLoadState(st.data(), st.size()); block(128); check(pad(0) == 38 && pad(2) == 36, "state round trip");
+    P->set(klearn, 4); block(128); run(10.1); check(P->getInt(klearn) == 0 && pad(3) == 39, "the wait ends by itself");
+    // tuned upper keys are not pads
+    P->set(kup, 1); P->set(klearn, 1); block(128); block(128, { E::noteOn(0, 64, 100) }); check(P->getInt(klearn) == 1, "a tuned key is not learned"); P->set(klearn, 0); P->set(kup, 0);
+    // an old project: its extra bytes are only 'MCN1'; the dispatcher clears the map first
+    const uint8_t old[4] = { 'M', 'C', 'N', '1' };
+    P->padsAsBuilt(); P->loadExtraState(old, 4); block(128); check(pad(0) == 36 && pad(2) == 38, "an old project is as built");
+    delete P; P = nullptr;
+    std::remove("build/pads.dat");
+}
+
 static void stress()
 {
     Rng q; q.s = 77;
@@ -277,7 +308,7 @@ int main(int argc, char** argv)
 {
     const std::string a = argc > 1 ? argv[1] : "voices"; trace = argc > 2;
     if (a == "voices") voices(); else if (a == "filters") filters(); else if (a == "groove") groove(); else if (a == "panel") panel();
-    else if (a == "stress") stress(); else if (a == "speed") speed();
+    else if (a == "remap") remap(); else if (a == "stress") stress(); else if (a == "speed") speed();
     else if (a.rfind("parts", 0) == 0) parts(a.back() - '0'); else if (a.rfind("bank", 0) == 0) bank(a.back() - '0');
     std::printf("probe %s: %s\n", a.c_str(), fails ? "FAILED" : "PASS");
     return fails ? 1 : 0;

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-UID, VERSION = "Mcnz", "0.1.0"
+UID, VERSION = "Mcnz", "0.2.0"
 DESCRIPTION = ("Eight classic drum machines rebuilt as circuits, on one panel that changes its face with the kit. Mix drums from any of them, "
                "shape each one, play the pads or its 16 step keys, then run it through ten analogue-style filters, fuzz, an old "
                "sampler, phaser, tape echo, gated and spring reverb and a pumping bus. No samples inside.")
@@ -149,6 +149,11 @@ for n in range(16):
     add("lamp%02d" % (n + 1), "Lamp %d" % (n + 1), 1 if n == 0 else 0, 0, LAMPS - 1, "", "int", auto=False)
 for pid, nm in (("lrun", "Run Lamp"), ("lmode", "Steps Lamp")):
     add(pid, nm, 0, 0, LAMPS - 1, "", "int", auto=False)
+# the PADS page, after everything before it. "learn": 0 nothing, 1..16 a drum waits for its pad, 17 reset all.
+# "pad..": only shows which pad plays a drum; the map itself is in the plugin's state (and pads.dat beside the plugin).
+choice("learn", "Learn", ["Off"] + LANES + ["Reset All"], 0, auto=False)
+for n, nm in enumerate(LANES):
+    add("pad%d" % n, "Pad " + nm, 36 + n, 0, 128, "", "int", auto=False)
 
 ID = {p[0]: i for i, p in enumerate(params)}
 assert len(ID) == len(params) and len({p[1] for p in params}) == len(params), "an id or a name is used twice"
@@ -157,7 +162,7 @@ KEY0, LIVE0 = ID["kitprev"], ID["tdrum"]
 # ---- pages: (name, function key, sub page), and their columns of four ----------------------------------------------
 TABS = [("MACHINE", 0, 0), ("GROOVE", 1, 0), ("SOUNDS", 2, 0), ("TUNE", 2, 1), ("DECAY", 2, 2), ("TONE", 2, 3), ("SNAP", 2, 4),
         ("LEVEL", 3, 0), ("PAN", 3, 1), ("ECHO", 3, 2), ("REVERB", 3, 3), ("DIRT", 3, 4), ("FILTER", 4, 0), ("CUT", 4, 1), ("RESO", 4, 2), ("ENV", 4, 3),
-        ("CRUNCH", 5, 0), ("SPACE", 5, 1), ("OUT", 5, 2)]
+        ("CRUNCH", 5, 0), ("SPACE", 5, 1), ("OUT", 5, 2), ("PADS", 1, 1)]
 LANE_PAGES = {"SOUNDS": "mach", "TUNE": "tune", "DECAY": "decay", "TONE": "tone", "SNAP": "snap", "LEVEL": "level", "PAN": "pan", "ECHO": "echo",
               "REVERB": "room", "DIRT": "dirt", "CUT": "cut", "RESO": "res", "ENV": "env"}
 BANKS = ["PADS 1-4", "PADS 5-8", "PADS 9-12", "PADS 13-16"]
@@ -172,6 +177,7 @@ pages = {
               ("REVERB", ["rtype", "rsize", "rtone", "ramt"]), ("SENDS", ["xsend", "rsend", "rlow", "rduck"])],
     "OUT": [("BUS", ["drive", "glue", "pump", "ptime"]), ("OUTPUT", ["bass", "treble", "width", "volume"])],
 }
+pages["PADS"] = []          # tiles, not knobs
 for page, what in LANE_PAGES.items():
     pages[page] = [(BANKS[c], ["p%02d%s" % (4 * c + r + 1, what) for r in range(4)]) for c in range(4)]
 

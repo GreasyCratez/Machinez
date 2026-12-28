@@ -9,7 +9,7 @@ machine. Mix drums from any of them, then run them through ten filters and the b
 
 ## Status
 
-- **0.1.0, first release.** Tried on an MPC Key 61. The figures here were measured on a PC.
+- **0.2.0 was tested on an MPC Key 61** (MPC OS 3.11.0.12). The figures here were measured on a PC.
 - **No samples and no ROM dumps inside.** Everything is calculated. Where the old machines played memory chips (Seven, Latin,
   Nine's cymbals) the waves are our own, made to the same bit depth and rate, so they are close relatives and not copies.
 - Not affiliated with or endorsed by any drum machine maker.
@@ -62,6 +62,12 @@ Pads A01 to A16 (from C1) play the sixteen drums. A star means the original neve
 - **KIT** changes all sixteen drums. **Machine** (or the SOUNDS page) changes one drum only.
 - **Upper Keys: Tuned** plays the chosen drum in tune from C3 up. Good for long kick bass lines.
 - A closed hat stops the open hat (Hat Choke).
+
+## Your own pads
+
+**PADS** (second page of F2, GROOVE): tap a drum, then hit a pad. That pad now plays it and the two swap (the wait ends
+after 10 s). **Reset All** puts them back. Saved in the project and in `pads.dat`; only incoming notes are remapped (not the
+groove, the screen keys or tuned upper keys).
 
 ## The groove
 
@@ -117,6 +123,7 @@ Not yet measured on an MPC. The main filter sleeps while its cutoff is fully ope
 
 ## Changes
 
+- **0.2.0** (2026-12-28): the PADS page (your own pads).
 - **0.1.0**: first public release.
 
 ## Contact

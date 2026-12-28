@@ -319,6 +319,9 @@ def render_plate(plate):
             p = (G.small if machine else G.big)(cell)
             knob(*p["knob"])
             window(p["window"])
+    if plate == "PADS":
+        for _, glass_box in G.tiles()[:16]:
+            window(glass_box)
     if machine:
         big_glass(G.GLASS)
         for k, q in G.buttons()[0].items():
